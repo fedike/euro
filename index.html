@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#2f6fd1">
+<title>Obchod – platenie eurami</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  :root{
+    --coin:clamp(64px,11vmin,108px);
+    --wcoin:clamp(64px,10vmin,100px);
+    --note-w:clamp(104px,17vmin,176px);
+    --wnote:clamp(96px,15vmin,150px);
+    --ink:#243447;
+    --accent:#2f6fd1;
+    --ok:#2fbf5f;
+    --bad:#e05252;
+  }
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:linear-gradient(160deg,#dff3ff 0%,#eafbe7 55%,#fff6d8 100%);
+    color:var(--ink);
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+    touch-action:manipulation;
+    overflow:hidden;
+  }
+  #app{height:100vh;height:100dvh;display:flex;flex-direction:column}
+  .screen{height:100vh;height:100dvh;display:flex;flex-direction:column;gap:clamp(6px,1.2vmin,14px);padding:clamp(8px,1.5vmin,20px)}
+  .hidden{display:none!important}
+  button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+  input,textarea,select{font:inherit;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+
+  /* ===== Úvodná obrazovka (úrovne) ===== */
+  #screen-levels{overflow-y:auto}
+  #levels-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .game-title{font-size:clamp(1.7rem,5.4vmin,2.8rem);font-weight:800;text-shadow:0 2px 0 #fff}
+  .levels-sub{text-align:center;color:#5a6b7d;font-size:clamp(.95rem,2.8vmin,1.3rem);font-weight:600}
+  #levels-wrap{padding-bottom:12px}
+  .grade-h{font-size:clamp(1.05rem,3.4vmin,1.55rem);font-weight:800;margin:clamp(8px,2vmin,18px) 4px 8px;color:#3d5a80}
+  .levels-grid{display:flex;flex-wrap:wrap;gap:clamp(8px,2vmin,18px);justify-content:center}
+  .level-card{
+    position:relative;width:clamp(210px,30vmin,320px);text-align:left;
+    background:#fff;border:3px solid #e3e9f0;border-radius:20px;
+    padding:clamp(12px,2.4vmin,22px);box-shadow:0 6px 18px rgba(36,52,71,.12);
+  }
+  .level-card:active{border-color:#ffb020;transform:scale(.98)}
+  .level-card h3{font-size:clamp(1.15rem,3.6vmin,1.6rem);margin-bottom:6px}
+  .level-card p{color:#5a6b7d;font-size:clamp(.9rem,2.6vmin,1.1rem);font-weight:600}
+  .level-card.custom{border-color:#b06fd1;background:#fbf5ff}
+  .card-gear{position:absolute;top:8px;right:8px;width:48px;height:48px;border:none;border-radius:12px;background:#eef3f8;font-size:1.3rem}
+  .badge-custom{display:inline-block;background:#b06fd1;color:#fff;font-size:.75rem;font-weight:800;border-radius:999px;padding:3px 10px;margin-bottom:6px;letter-spacing:.5px}
+
+  .icon-btn{
+    width:clamp(48px,8vmin,64px);height:clamp(48px,8vmin,64px);flex:none;
+    border:none;border-radius:14px;background:#fff;font-size:clamp(1.2rem,3.6vmin,1.8rem);
+    box-shadow:0 3px 8px rgba(36,52,71,.15);
+  }
+  .icon-btn:active{transform:scale(.94)}
+  .pill{background:#fff;border-radius:999px;padding:8px 16px;font-weight:800;font-size:clamp(.95rem,3vmin,1.4rem);box-shadow:0 3px 8px rgba(36,52,71,.12)}
+
+  /* ===== Hra ===== */
+  #game-top{display:flex;align-items:center;gap:clamp(6px,1.4vmin,12px)}
+  #stars{margin-left:auto;letter-spacing:3px;font-size:clamp(1.1rem,3.6vmin,1.8rem);background:#fff;border-radius:999px;padding:8px 16px;box-shadow:0 3px 8px rgba(36,52,71,.12)}
+  #stars .on{color:#f5a300}
+  #stars .off{color:#c3ccd6}
+  #product-area{display:flex;flex-direction:column;align-items:center;gap:clamp(2px,.8vmin,8px)}
+  #product-svg svg{height:clamp(84px,16vmin,170px);width:auto;filter:drop-shadow(0 5px 6px rgba(0,0,0,.18))}
+  #product-svg.swap svg{animation:pop .3s ease-out}
+  #product-name{font-size:clamp(1.15rem,3.6vmin,1.9rem);font-weight:800}
+  #price-tag{
+    background:#ffd23f;border:3px dashed #e0a800;border-radius:14px;
+    padding:4px 18px;font-weight:800;font-size:clamp(1.3rem,4.6vmin,2.2rem);
+    transform:rotate(-3deg);box-shadow:0 4px 10px rgba(36,52,71,.18);
+  }
+  #pult-wrap{flex:1 1 auto;min-height:110px;display:flex;flex-direction:column;background:rgba(255,255,255,.92);border-radius:20px;box-shadow:0 6px 18px rgba(36,52,71,.12);overflow:hidden}
+  #pult-head{display:flex;align-items:center;justify-content:space-between;padding:6px 14px 0;font-weight:800}
+  .pult-title{color:#8a97a5;font-size:clamp(.8rem,2.4vmin,1.05rem);text-transform:uppercase;letter-spacing:1px}
+  #pult-sum{font-size:clamp(1rem,3.2vmin,1.5rem);color:#157a3a}
+  #pult{
+    flex:1;display:flex;flex-wrap:wrap;align-content:flex-start;gap:clamp(4px,1vmin,8px);
+    padding:clamp(6px,1.4vmin,12px);overflow-y:auto;--f:1;
+  }
+  #pult.shake{animation:shake .35s}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-5px)}}
+  .pitem{position:relative;border:0;background:none;padding:0;touch-action:manipulation}
+  .pcoin{width:calc(var(--coin)*var(--f,1)*var(--cf,1));aspect-ratio:1}
+  .pnote{width:calc(var(--note-w)*var(--f,1));aspect-ratio:160/90}
+  .pitem svg{width:100%;height:100%;display:block;filter:drop-shadow(0 3px 3px rgba(0,0,0,.28))}
+  .pitem.pop{animation:pop .25s ease-out}
+  @keyframes pop{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
+  .pitem.out{transition:transform .24s ease-in,opacity .24s ease-in;transform:scale(0) rotate(20deg);opacity:0}
+  .fly{position:fixed;z-index:60;pointer-events:none;margin:0}
+  .hold-ring{position:absolute;inset:-9px;pointer-events:none;z-index:5}
+  .hold-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+  .hr-bg{fill:rgba(0,0,0,.22)}
+  .hr-fg{fill:none;stroke:#ff5252;stroke-width:5;stroke-linecap:round}
+  #feedback{
+    min-height:clamp(34px,6vmin,52px);display:flex;align-items:center;justify-content:center;
+    text-align:center;font-weight:800;font-size:clamp(1.05rem,3.4vmin,1.65rem);
+    border-radius:14px;padding:4px 12px;opacity:0;transition:opacity .2s;
+  }
+  #feedback.show{opacity:1}
+  #feedback.ok{background:#d9f7e0;color:#157a3a}
+  #feedback.bad{background:#ffe1e1;color:#c22f2f}
+  #game-buttons{display:flex;gap:clamp(8px,1.6vmin,14px)}
+  .btn-ghost{
+    background:#fff;border:none;border-radius:18px;min-height:64px;padding:10px 18px;
+    font-weight:800;font-size:clamp(1rem,3vmin,1.4rem);box-shadow:0 4px 0 #d3dbe4;
+  }
+  .btn-ghost:active{transform:translateY(3px);box-shadow:0 1px 0 #d3dbe4}
+  .btn-pay{
+    flex:1.4;background:var(--ok);color:#fff;border:none;border-radius:18px;min-height:64px;
+    font-weight:800;font-size:clamp(1.3rem,4.2vmin,2rem);box-shadow:0 5px 0 #1f9448;
+  }
+  .btn-pay:active{transform:translateY(3px);box-shadow:0 2px 0 #1f9448}
+  .btn-pay:disabled{filter:grayscale(.5);opacity:.7}
+  #btn-clear{flex:1}
+  #wallet{
+    background:rgba(255,255,255,.9);border-radius:20px;padding:clamp(6px,1.4vmin,12px);
+    max-height:32vh;overflow-y:auto;box-shadow:0 6px 18px rgba(36,52,71,.12);
+  }
+  .wg-title{font-weight:800;font-size:clamp(.75rem,2.2vmin,.95rem);color:#8a97a5;text-transform:uppercase;letter-spacing:1px;margin:2px 4px}
+  .wg-items{display:flex;flex-wrap:wrap;gap:clamp(6px,1.4vmin,12px);margin-bottom:clamp(4px,1vmin,8px)}
+  .witem{
+    position:relative;display:flex;align-items:center;justify-content:center;
+    background:#fff;border:2px solid #e3e9f0;border-radius:16px;
+    min-width:64px;min-height:64px;padding:5px;
+  }
+  .witem:active{background:#ffe9b8;border-color:#ffb020}
+  .witem.empty{opacity:.35}
+  .coin-mini{width:calc(var(--wcoin)*var(--cf,1));aspect-ratio:1}
+  .note-mini{width:var(--wnote);aspect-ratio:160/90}
+  .coin-mini svg,.note-mini svg{width:100%;height:100%;display:block;filter:drop-shadow(0 2px 2px rgba(0,0,0,.22))}
+  .cnt{
+    position:absolute;top:-7px;right:-7px;min-width:26px;height:26px;border-radius:999px;
+    background:#ff5252;color:#fff;font-size:.85rem;font-weight:800;
+    display:flex;align-items:center;justify-content:center;padding:0 6px;
+  }
+
+  /* ===== Nastavenia (učiteľ) ===== */
+  #screen-settings{overflow-y:auto}
+  .set-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .set-head h1{font-size:clamp(1.3rem,4.4vmin,2rem)}
+  .set-base{color:#5a6b7d;font-weight:600;font-size:clamp(.9rem,2.6vmin,1.1rem)}
+  .set-card{background:#fff;border-radius:18px;padding:clamp(10px,2vmin,18px);box-shadow:0 4px 14px rgba(36,52,71,.1)}
+  .set-card h2{font-size:clamp(1.05rem,3.2vmin,1.4rem);margin-bottom:8px}
+  .row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:6px 0;font-size:clamp(.95rem,2.8vmin,1.2rem);font-weight:600}
+  .row input[type=radio],.row input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent)}
+  .row input[type=text]{min-height:52px;padding:8px 12px;border:2px solid #d7dfe8;border-radius:12px;min-width:90px}
+  #in-pricelist{width:100%;min-height:52px;padding:8px 12px;border:2px solid #d7dfe8;border-radius:12px;margin-top:6px}
+  select{min-height:44px;border:2px solid #d7dfe8;border-radius:10px;padding:6px}
+  .denom-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+  .denom-chip{display:flex;align-items:center;gap:7px;border:2px solid #e3e9f0;border-radius:12px;padding:6px 8px;font-weight:700;font-size:.95rem;cursor:pointer}
+  .denom-chip input{width:22px;height:22px;accent-color:var(--accent)}
+  .d-coin{width:calc(42px*var(--cf,1));aspect-ratio:1;flex:none}
+  .d-note{width:62px;aspect-ratio:160/90;flex:none}
+  .d-coin svg,.d-note svg{width:100%;height:100%;display:block}
+  #set-error{color:#c22f2f;font-weight:700;min-height:1.3em;font-size:clamp(.95rem,2.8vmin,1.2rem)}
+  .set-actions{display:flex;gap:10px;flex-wrap:wrap;padding-bottom:10px}
+  .btn-primary{
+    background:var(--accent);color:#fff;border:none;border-radius:18px;min-height:64px;padding:10px 22px;
+    font-weight:800;font-size:clamp(1.1rem,3.4vmin,1.5rem);box-shadow:0 5px 0 #1f4f9e;
+  }
+  .btn-primary:active{transform:translateY(3px);box-shadow:0 2px 0 #1f4f9e}
+  .big{flex:1}
+
+  /* ===== Modál (koniec kola) ===== */
+  .modal{position:fixed;inset:0;background:rgba(20,30,45,.55);display:flex;align-items:center;justify-content:center;z-index:100;padding:16px}
+  .modal-card{background:#fff;border-radius:24px;padding:clamp(20px,4vmin,40px);text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.3);max-width:min(92vw,480px);width:100%}
+  #end-emoji{font-size:clamp(2.4rem,9vmin,4rem)}
+  .modal-card h2{font-size:clamp(1.6rem,5.6vmin,2.5rem);margin:8px 0 18px}
+  .modal-actions{display:flex;flex-direction:column;gap:10px}
+
+  /* ===== Konfety ===== */
+  #confetti-layer{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:200}
+  .confetti{position:absolute;top:-6vh;width:12px;height:18px;border-radius:3px}
+
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  }
+</style>
+</head>
+<body>
+<!-- Zdieľané SVG gradienty pre mince a bankovky -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="g-copper" cx="35%" cy="30%" r="85%">
+      <stop offset="0%" stop-color="#f0b57e"/><stop offset="60%" stop-color="#d98a4b"/><stop offset="100%" stop-color="#a85a24"/>
+    </radialGradient>
+    <radialGradient id="g-gold" cx="35%" cy="30%" r="85%">
+      <stop offset="0%" stop-color="#ffe08a"/><stop offset="60%" stop-color="#f2c14e"/><stop offset="100%" stop-color="#c9930a"/>
+    </radialGradient>
+    <radialGradient id="g-silver" cx="35%" cy="30%" r="85%">
+      <stop offset="0%" stop-color="#ffffff"/><stop offset="60%" stop-color="#cfd6dd"/><stop offset="100%" stop-color="#97a1ab"/>
+    </radialGradient>
+    <linearGradient id="g-n500" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#b9bfc7"/><stop offset="100%" stop-color="#8d939b"/>
+    </linearGradient>
+    <linearGradient id="g-n1000" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff8a8a"/><stop offset="100%" stop-color="#d64545"/>
+    </linearGradient>
+    <linearGradient id="g-n2000" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7aa5f0"/><stop offset="100%" stop-color="#3f6fd1"/>
+    </linearGradient>
+    <linearGradient id="g-n5000" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffb066"/><stop offset="100%" stop-color="#e07f1f"/>
+    </linearGradient>
+    <linearGradient id="g-n10000" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6fce8a"/><stop offset="100%" stop-color="#35963f"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<div id="app">
+  <!-- Úvod: výber úrovne -->
+  <section id="screen-levels" class="screen">
+    <header id="levels-top">
+      <h1 class="game-title">🛒 Obchod</h1>
+      <button id="btn-gear" class="icon-btn" title="Učiteľ – nastavenia">⚙️</button>
+    </header>
+    <p class="levels-sub">Vyber úroveň a zaplať každý tovar presne!</p>
+    <div id="levels-wrap"></div>
+  </section>
+
+  <!-- Hra -->
+  <section id="screen-game" class="screen hidden">
+    <header id="game-top">
+      <button id="btn-home" class="icon-btn" title="Úrovne">🏠</button>
+      <div id="progress" class="pill">Tovar 1 / 5</div>
+      <div id="stars"></div>
+      <button id="btn-gear2" class="icon-btn" title="Nastavenia">⚙️</button>
+      <button id="btn-fs" class="icon-btn" title="Celá obrazovka">⛶</button>
+    </header>
+    <div id="product-area">
+      <div id="product-svg"></div>
+      <div id="product-name"></div>
+      <div id="price-tag"></div>
+    </div>
+    <div id="pult-wrap">
+      <div id="pult-head"><span class="pult-title">Pult</span><span id="pult-sum"></span></div>
+      <div id="pult"></div>
+    </div>
+    <div id="feedback"></div>
+    <div id="game-buttons">
+      <button id="btn-clear" class="btn-ghost">🗑 Vymazať všetko</button>
+      <button id="btn-pay" class="btn-pay">Zaplatiť 💶</button>
+    </div>
+    <div id="wallet">
+      <div class="wallet-group"><div class="wg-title">Centy</div><div class="wg-items" id="wg-centy"></div></div>
+      <div class="wallet-group"><div class="wg-title">Eurá – mince</div><div class="wg-items" id="wg-euro"></div></div>
+      <div class="wallet-group"><div class="wg-title">Bankovky</div><div class="wg-items" id="wg-bankovky"></div></div>
+    </div>
+  </section>
+
+  <!-- Nastavenia (učiteľ) -->
+  <section id="screen-settings" class="screen hidden">
+    <div class="set-head">
+      <h1>⚙️ Učiteľ – nastavenia</h1>
+      <span id="custom-badge" class="badge-custom hidden">Vlastné</span>
+      <span id="set-base" class="set-base"></span>
+    </div>
+    <div class="set-card">
+      <h2>1. Cena tovaru</h2>
+      <label class="row"><input type="radio" name="priceMode" value="random"> Náhodná cena v rozsahu:</label>
+      <div class="row">
+        <label>od <input id="in-from" type="text" inputmode="decimal"></label>
+        <label>do <input id="in-to" type="text" inputmode="decimal"></label>
+        <label>krok <input id="in-step" type="text" inputmode="decimal"></label>
+      </div>
+      <label class="row"><input type="radio" name="priceMode" value="list"> Zoznam cien (napr. 3,50; 7; 12,80)</label>
+      <input id="in-pricelist" type="text" placeholder="3,50; 7; 12,80">
+    </div>
+    <div class="set-card">
+      <h2>2. Nominály</h2>
+      <div id="denom-grid" class="denom-grid"></div>
+    </div>
+    <div class="set-card">
+      <h2>3. Možnosti</h2>
+      <label class="row"><input id="in-showsum" type="checkbox"> Zobraziť priebežnú sumu na pulte („Na pulte: …“)</label>
+      <label class="row"><input id="in-showmissing" type="checkbox"> Zobraziť, koľko chýba do ceny</label>
+      <div class="row">
+        <label><input type="radio" name="unlimited" value="1"> Neobmedzené mince</label>
+        <label><input type="radio" name="unlimited" value="0"> Obmedzené mince – v peňaženke
+          <select id="in-limcount"><option value="1">1 kus</option><option value="2">2 kusy</option></select>
+          každého nominálu</label>
+      </div>
+      <div class="row">
+        <span>Odobratie mince z pultu:</span>
+        <label><input type="radio" name="removeMode" value="hold"> Podržaním 1 s</label>
+        <label><input type="radio" name="removeMode" value="tap"> Ťuknutím</label>
+      </div>
+      <label class="row">Počet tovarov v kole: <input id="in-products" type="text" inputmode="numeric" style="width:70px"></label>
+    </div>
+    <div id="set-error"></div>
+    <div class="set-actions">
+      <button id="btn-set-back" class="btn-ghost">← Späť</button>
+      <button id="btn-set-reset" class="btn-ghost">Obnoviť predvolené</button>
+      <button id="btn-set-start" class="btn-primary big">Spustiť hru ▶</button>
+    </div>
+  </section>
+</div>
+
+<!-- Modál na konci kola -->
+<div id="modal-end" class="modal hidden">
+  <div class="modal-card">
+    <div id="end-emoji">🏆</div>
+    <h2 id="end-text">Hotovo!</h2>
+    <div class="modal-actions">
+      <button id="btn-again" class="btn-primary">Ďalšie kolo ▶</button>
+      <button id="btn-levels" class="btn-ghost">Zmeniť úroveň</button>
+    </div>
+  </div>
+</div>
+
+<div id="confetti-layer"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   ČISTÁ LOGIKA (bez DOM) – konštanty, formátovanie, validácia
+   ===================================================================== */
+
+// Všetky nominály v centoch (1 € = 100). type: minca / bankovka
+const DENOMINATIONS = [
+  {v:1,type:'coin'},{v:2,type:'coin'},{v:5,type:'coin'},{v:10,type:'coin'},{v:20,type:'coin'},{v:50,type:'coin'},
+  {v:100,type:'coin'},{v:200,type:'coin'},
+  {v:500,type:'banknote'},{v:1000,type:'banknote'},{v:2000,type:'banknote'},{v:5000,type:'banknote'},{v:10000,type:'banknote'}
+];
+const DENOM = Object.fromEntries(DENOMINATIONS.map(d=>[d.v,d]));
+const GROUPS = [
+  {id:'centy',    test:v=>v<100},
+  {id:'euro',     test:v=>v>=100 && v<500},
+  {id:'bankovky', test:v=>v>=500}
+];
+
+// Úrovne – každá úroveň je LEN objekt s nastavením (žiadna špeciálna logika)
+const LEVELS = [
+  {id:1,grade:1,name:'Úroveň 1',desc:'mince 1 € a 2 €, ceny 1–10 €',denoms:[100,200],from:100,to:1000,step:100,showSum:true,showMissing:true},
+  {id:2,grade:1,name:'Úroveň 2',desc:'mince a bankovky do 10 €',denoms:[100,200,500,1000],from:100,to:1000,step:100,showSum:true,showMissing:true},
+  {id:3,grade:2,name:'Úroveň 3',desc:'mince a bankovky do 20 €',denoms:[100,200,500,1000,2000],from:100,to:2000,step:100,showSum:true,showMissing:true},
+  {id:4,grade:2,name:'Úroveň 4',desc:'bankovky 5–100 €, ceny 10–100 €',denoms:[100,200,500,1000,2000,5000,10000],from:1000,to:10000,step:100,showSum:false,showMissing:false},
+  {id:5,grade:3,name:'Úroveň 5',desc:'prvé centy (5–50 c), ceny 0,50–5 €',denoms:[5,10,20,50,100,200,500,1000,2000,5000],from:50,to:500,step:5,showSum:false,showMissing:false},
+  {id:6,grade:3,name:'Úroveň 6',desc:'všetky centy, ceny 0,01–10 €',denoms:[1,2,5,10,20,50,100,200,500,1000,2000,5000],from:1,to:1000,step:1,showSum:false,showMissing:false},
+  {id:7,grade:3,name:'Úroveň 7',desc:'všetky mince a bankovky, ceny 1–100 € s centami',denoms:DENOMINATIONS.map(d=>d.v),from:100,to:10000,step:1,showSum:false,showMissing:false}
+];
+
+// Tovary – každý má názov a vlastný inline SVG motív (viewBox 120x120)
+const PRODUCTS = [
+  {name:'Jablko', svg:'<svg viewBox="0 0 120 120"><circle cx="47" cy="70" r="26" fill="#e23b3b"/><circle cx="73" cy="70" r="26" fill="#e23b3b"/><rect x="57" y="26" width="6" height="20" rx="3" fill="#7a4a21"/><ellipse cx="76" cy="30" rx="13" ry="6" fill="#4caf50" transform="rotate(-25 76 30)"/><circle cx="40" cy="62" r="7" fill="#fff" opacity=".45"/></svg>'},
+  {name:'Loptička', svg:'<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="34" fill="#4a90e2" stroke="#2b6cb0" stroke-width="4"/><path d="M28 48 Q60 74 92 48" fill="none" stroke="#fff" stroke-width="9"/><path d="M28 72 Q60 46 92 72" fill="none" stroke="#ffd23f" stroke-width="9"/></svg>'},
+  {name:'Zošit', svg:'<svg viewBox="0 0 120 120"><rect x="32" y="22" width="58" height="76" rx="7" fill="#5bc0eb" stroke="#2b8fc4" stroke-width="4"/><rect x="32" y="22" width="14" height="76" rx="7" fill="#2b8fc4"/><circle cx="39" cy="34" r="3" fill="#fff"/><circle cx="39" cy="48" r="3" fill="#fff"/><circle cx="39" cy="62" r="3" fill="#fff"/><circle cx="39" cy="76" r="3" fill="#fff"/><line x1="54" y1="40" x2="82" y2="40" stroke="#fff" stroke-width="4" stroke-linecap="round"/><line x1="54" y1="56" x2="82" y2="56" stroke="#fff" stroke-width="4" stroke-linecap="round"/><line x1="54" y1="72" x2="82" y2="72" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>'},
+  {name:'Pastelky', svg:'<svg viewBox="0 0 120 120"><g transform="rotate(-10 60 60)"><rect x="34" y="34" width="14" height="58" rx="3" fill="#e23b3b"/><polygon points="34,34 48,34 41,18" fill="#f3c08d"/><rect x="53" y="30" width="14" height="62" rx="3" fill="#ffd23f"/><polygon points="53,30 67,30 60,14" fill="#f3c08d"/><rect x="72" y="34" width="14" height="58" rx="3" fill="#4a90e2"/><polygon points="72,34 86,34 79,18" fill="#f3c08d"/></g></svg>'},
+  {name:'Chlieb', svg:'<svg viewBox="0 0 120 120"><path d="M24 72 q0 -34 36 -34 q36 0 36 34 q0 14 -36 14 q-36 0 -36 -14 Z" fill="#d99a4e" stroke="#b57730" stroke-width="4"/><line x1="46" y1="52" x2="52" y2="62" stroke="#b57730" stroke-width="4" stroke-linecap="round"/><line x1="62" y1="48" x2="68" y2="58" stroke="#b57730" stroke-width="4" stroke-linecap="round"/><line x1="78" y1="52" x2="84" y2="62" stroke="#b57730" stroke-width="4" stroke-linecap="round"/></svg>'},
+  {name:'Mlieko', svg:'<svg viewBox="0 0 120 120"><path d="M40 40 L60 24 L80 40 L80 96 L40 96 Z" fill="#f4f8fb" stroke="#b9c6d2" stroke-width="4"/><path d="M40 40 L60 52 L80 40" fill="none" stroke="#b9c6d2" stroke-width="4"/><rect x="40" y="60" width="40" height="18" fill="#4a90e2"/><text x="60" y="74" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">MLIEKO</text></svg>'},
+  {name:'Zmrzlina', svg:'<svg viewBox="0 0 120 120"><polygon points="44,66 76,66 60,110" fill="#e0a458" stroke="#b57f36" stroke-width="4" stroke-linejoin="round"/><circle cx="60" cy="52" r="24" fill="#ff9ecb" stroke="#e0709f" stroke-width="4"/><circle cx="60" cy="26" r="7" fill="#e23b3b"/><line x1="60" y1="33" x2="60" y2="20" stroke="#7a4a21" stroke-width="3"/></svg>'},
+  {name:'Topánky', svg:'<svg viewBox="0 0 120 120"><path d="M28 84 q0 -22 14 -26 l12 -4 q6 10 18 13 q16 4 16 17 Z" fill="#e05252" stroke="#b03a3a" stroke-width="4" stroke-linejoin="round"/><rect x="26" y="84" width="66" height="10" rx="5" fill="#fff" stroke="#b03a3a" stroke-width="3"/><line x1="48" y1="66" x2="56" y2="74" stroke="#fff" stroke-width="3" stroke-linecap="round"/><line x1="58" y1="70" x2="66" y2="78" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>'},
+  {name:'Tričko', svg:'<svg viewBox="0 0 120 120"><path d="M42 28 L26 42 L36 54 L44 48 L44 94 L76 94 L76 48 L84 54 L94 42 L78 28 Q60 40 42 28 Z" fill="#4a7de0" stroke="#35599f" stroke-width="4" stroke-linejoin="round"/></svg>'},
+  {name:'Medvedík', svg:'<svg viewBox="0 0 120 120"><circle cx="40" cy="34" r="10" fill="#b07a45"/><circle cx="80" cy="34" r="10" fill="#b07a45"/><circle cx="40" cy="34" r="5" fill="#e8c9a0"/><circle cx="80" cy="34" r="5" fill="#e8c9a0"/><circle cx="60" cy="56" r="26" fill="#b07a45"/><ellipse cx="60" cy="66" rx="12" ry="9" fill="#e8c9a0"/><circle cx="51" cy="50" r="3.5" fill="#3a2a1a"/><circle cx="69" cy="50" r="3.5" fill="#3a2a1a"/><ellipse cx="60" cy="62" rx="4" ry="3" fill="#3a2a1a"/></svg>'},
+  {name:'Kniha', svg:'<svg viewBox="0 0 120 120"><rect x="30" y="26" width="60" height="68" rx="6" fill="#f08c2e" stroke="#c96f1e" stroke-width="4"/><rect x="30" y="26" width="14" height="68" rx="6" fill="#c96f1e"/><rect x="52" y="38" width="30" height="6" rx="3" fill="#fff" opacity=".9"/><rect x="52" y="52" width="30" height="6" rx="3" fill="#fff" opacity=".9"/><rect x="52" y="66" width="20" height="6" rx="3" fill="#fff" opacity=".9"/></svg>'},
+  {name:'Bicykel', svg:'<svg viewBox="0 0 120 120"><circle cx="34" cy="82" r="18" fill="none" stroke="#37474f" stroke-width="5"/><circle cx="86" cy="82" r="18" fill="none" stroke="#37474f" stroke-width="5"/><path d="M34 82 L54 52 L86 82 M54 52 L72 52 M54 52 L48 82" fill="none" stroke="#e23b3b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><line x1="72" y1="52" x2="78" y2="42" stroke="#37474f" stroke-width="5" stroke-linecap="round"/><line x1="48" y1="46" x2="58" y2="46" stroke="#37474f" stroke-width="5" stroke-linecap="round"/></svg>'},
+  {name:'Batoh', svg:'<svg viewBox="0 0 120 120"><rect x="34" y="30" width="52" height="64" rx="14" fill="#43a047" stroke="#2e7031" stroke-width="4"/><path d="M34 52 q26 -14 52 0" fill="none" stroke="#2e7031" stroke-width="4"/><rect x="46" y="62" width="28" height="24" rx="7" fill="#66bb6a" stroke="#2e7031" stroke-width="3"/><line x1="52" y1="30" x2="52" y2="22" stroke="#2e7031" stroke-width="4" stroke-linecap="round"/><line x1="68" y1="30" x2="68" y2="22" stroke="#2e7031" stroke-width="4" stroke-linecap="round"/><circle cx="60" cy="56" r="4" fill="#ffd23f"/></svg>'},
+  {name:'Ceruzka', svg:'<svg viewBox="0 0 120 120"><g transform="rotate(40 60 60)"><rect x="51" y="30" width="18" height="56" fill="#ffd23f" stroke="#d9a416" stroke-width="3"/><polygon points="51,30 69,30 60,12" fill="#f3c08d" stroke="#d9a416" stroke-width="3" stroke-linejoin="round"/><polygon points="57,18 63,18 60,12" fill="#37474f"/><rect x="51" y="86" width="18" height="10" rx="3" fill="#ff9ecb" stroke="#e0709f" stroke-width="3"/><rect x="51" y="78" width="18" height="8" fill="#cfd6dd" stroke="#9aa5b1" stroke-width="3"/></g></svg>'},
+  {name:'Banán', svg:'<svg viewBox="0 0 120 120"><path d="M28 88 Q32 46 78 34 Q90 31 93 39 Q95 46 87 47 Q52 56 42 90 Q39 98 33 95 Q27 92 28 88 Z" fill="#ffd93b" stroke="#d9b400" stroke-width="4" stroke-linejoin="round"/></svg>'},
+  {name:'Čokoláda', svg:'<svg viewBox="0 0 120 120"><rect x="28" y="34" width="64" height="52" rx="7" fill="#6b3f1d" stroke="#4e2c12" stroke-width="4"/><line x1="49" y1="34" x2="49" y2="86" stroke="#4e2c12" stroke-width="3"/><line x1="70" y1="34" x2="70" y2="86" stroke="#4e2c12" stroke-width="3"/><line x1="28" y1="60" x2="92" y2="60" stroke="#4e2c12" stroke-width="3"/><rect x="34" y="40" width="9" height="14" rx="3" fill="#8a5a2e"/></svg>'},
+  {name:'Melón', svg:'<svg viewBox="0 0 120 120"><path d="M14 78 A46 46 0 0 1 106 78 Z" fill="#2e9e4f"/><path d="M22 78 A38 38 0 0 1 98 78 Z" fill="#eafbe7"/><path d="M28 78 A32 32 0 0 1 92 78 Z" fill="#ff5f6d"/><ellipse cx="48" cy="66" rx="2.5" ry="4" fill="#37474f"/><ellipse cx="60" cy="58" rx="2.5" ry="4" fill="#37474f"/><ellipse cx="72" cy="66" rx="2.5" ry="4" fill="#37474f"/></svg>'},
+  {name:'Ponožky', svg:'<svg viewBox="0 0 120 120"><path d="M46 24 h22 v34 q0 10 10 16 q13 9 6 22 q-7 13 -22 8 q-16 -6 -16 -24 Z" fill="#ff8c42" stroke="#e0701f" stroke-width="4" stroke-linejoin="round"/><rect x="46" y="24" width="22" height="9" fill="#fff" stroke="#e0701f" stroke-width="3"/></svg>'},
+  {name:'Čiapka', svg:'<svg viewBox="0 0 120 120"><path d="M32 72 a28 26 0 0 1 56 0 Z" fill="#e05252" stroke="#b03a3a" stroke-width="4" stroke-linejoin="round"/><path d="M60 72 q34 -4 44 8 q-22 8 -44 2 Z" fill="#b03a3a"/><circle cx="60" cy="44" r="5" fill="#b03a3a"/><line x1="60" y1="46" x2="60" y2="72" stroke="#b03a3a" stroke-width="3"/></svg>'},
+  {name:'Lopta', svg:'<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="34" fill="#43a047" stroke="#2e7031" stroke-width="4"/><path d="M60 26 q-20 34 0 68 M60 26 q20 34 0 68" fill="none" stroke="#fff" stroke-width="6"/><line x1="27" y1="60" x2="93" y2="60" stroke="#fff" stroke-width="6"/></svg>'},
+  {name:'Guma', svg:'<svg viewBox="0 0 120 120"><rect x="32" y="44" width="56" height="32" rx="7" fill="#ff9ecb" stroke="#e0709f" stroke-width="4"/><rect x="32" y="54" width="56" height="12" fill="#fff" opacity=".75"/></svg>'},
+  {name:'Kocka', svg:'<svg viewBox="0 0 120 120"><rect x="30" y="30" width="60" height="60" rx="12" fill="#fff" stroke="#37474f" stroke-width="5"/><circle cx="46" cy="46" r="6" fill="#e23b3b"/><circle cx="74" cy="46" r="6" fill="#e23b3b"/><circle cx="60" cy="60" r="6" fill="#e23b3b"/><circle cx="46" cy="74" r="6" fill="#e23b3b"/><circle cx="74" cy="74" r="6" fill="#e23b3b"/></svg>'}
+];
+
+const LS_KEY = 'obchod-nastavenia-v1';
+const MAX_PRICE = 1000000; // 10 000 € v centoch (ochranný limit)
+// Približné veľkosti mincí podľa skutočných mincí (2 € je najväčšia)
+const COIN_F = {1:.78, 2:.84, 5:.9, 10:.95, 20:1, 50:1.06, 100:1.12, 200:1.22};
+const NOTE_G = {500:'g-n500', 1000:'g-n1000', 2000:'g-n2000', 5000:'g-n5000', 10000:'g-n10000'};
+
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0; const t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+
+// Slovenský formát: 750 -> "7,50 €", 100 -> "1 €", 5 -> "0,05 €"
+function fmt(c){
+  const e = Math.floor(c/100), r = c%100;
+  return r===0 ? e+' €' : e+','+String(r).padStart(2,'0')+' €';
+}
+// Číslo v eurách do textového poľa: 100 -> "1", 5 -> "0,05"
+function plain(c){
+  let s=(c/100).toFixed(2).replace(/0+$/,'').replace(/\.$/,'');
+  return s.replace('.',',');
+}
+// Parsuje "3,50" aj "3.50" aj "7" na centy; vráti null pri zlom formáte
+function parsePrice(str){
+  if(typeof str!=='string') return null;
+  const s=str.trim().replace(',','.');
+  if(!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+  const c=Math.round(parseFloat(s)*100);
+  if(!(c>0) || c>MAX_PRICE) return null;
+  return c;
+}
+function denomLabel(v){ return v<100 ? v+' c' : (v/100)+' €'; }
+function levelById(id){ return LEVELS.find(l=>l.id===id) || LEVELS[0]; }
+
+// Množina zaplatiteľných súm (DP) – neobmedzené alebo obmedzené mince
+function payableDP(st, maxC){
+  maxC = Math.min(maxC, MAX_PRICE);
+  const dp = new Uint8Array(maxC+1); dp[0]=1;
+  for(const d of DENOMINATIONS){
+    if(!st.denoms[d.v]) continue;
+    if(st.unlimited){
+      for(let a=d.v;a<=maxC;a++) if(dp[a-d.v]) dp[a]=1;
+    }else{
+      for(let k=0;k<st.limitedCount;k++)
+        for(let a=maxC;a>=d.v;a--) if(dp[a-d.v]) dp[a]=1;
+    }
+  }
+  return dp;
+}
+
+// Nastavenie odvodené od úrovne (ceny sú textové, v eurách)
+function settingsFromLevel(lv){
+  return {
+    levelId:lv.id, custom:false,
+    priceMode:'random', from:plain(lv.from), to:plain(lv.to), step:plain(lv.step), priceList:'',
+    denoms:Object.fromEntries(DENOMINATIONS.map(d=>[d.v, lv.denoms.includes(d.v)])),
+    showSum:lv.showSum, showMissing:lv.showMissing,
+    unlimited:true, limitedCount:2, removeMode:'hold', products:'5'
+  };
+}
+const DEFAULT_SETTINGS = settingsFromLevel(LEVELS[0]);
+
+function isCustom(d){
+  const b = settingsFromLevel(levelById(d.levelId));
+  for(const k of Object.keys(b)){
+    if(k==='custom') continue;
+    if(JSON.stringify(b[k])!==JSON.stringify(d[k])) return true;
+  }
+  return false;
+}
+
+// Validácia nastavení učiteľa; vráti {ok, errs, from, to, step, prices}
+function validateDraft(d){
+  const errs=[];
+  const denoms = DENOMINATIONS.filter(x=>d.denoms[x.v]);
+  if(!denoms.length) return {ok:false, errs:['Vyber aspoň jeden nominál.']};
+  let from=null, to=null, step=null, prices=null;
+  if(d.priceMode==='random'){
+    from=parsePrice(d.from); to=parsePrice(d.to); step=parsePrice(d.step);
+    if(from==null||to==null||step==null) errs.push('Nesprávny formát ceny – použi napr. 3,50 alebo 7 (čiarka aj bodka sú OK).');
+    else if(step<=0) errs.push('Krok ceny musí byť väčší ako 0.');
+    else if(from>to) errs.push('Cena „od“ musí byť menšia alebo rovná ako „do“.');
+    else{
+      const dp=payableDP(d, to);
+      let found=false;
+      for(let c=Math.ceil(from/step)*step; c<=to; c+=step){ if(dp[c]){found=true;break;} }
+      if(!found) errs.push('V zadanom rozsahu nie je žiadna zaplatiteľná cena vybranými nominálmi.');
+    }
+  }else{
+    const tokens=String(d.priceList||'').split(/[;\n]/).map(t=>t.trim()).filter(Boolean);
+    if(!tokens.length) errs.push('Zadaj aspoň jednu cenu (napr. 3,50; 7; 12,80).');
+    else{
+      prices=[];
+      const dp=payableDP(d, MAX_PRICE);
+      for(const t of tokens){
+        const c=parsePrice(t);
+        if(c==null){ errs.push('Nesprávny formát ceny: „'+t+'“.'); continue; }
+        if(!dp[c]) errs.push('Cena '+fmt(c)+' nie je zaplatiteľná vybranými nominálmi.');
+        else prices.push(c);
+      }
+      if(prices.length===0 && !errs.length) errs.push('Žiadna zadaná cena nie je platná.');
+    }
+  }
+  const p=Math.round(Number(d.products));
+  if(!Number.isInteger(p) || p<1 || p>10) errs.push('Počet tovarov v kole musí byť celé číslo od 1 do 10.');
+  return {ok:errs.length===0, errs, from, to, step, prices};
+}
+
+/* =====================================================================
+   DOM – stav aplikácie, úložisko, obrazovky
+   ===================================================================== */
+const $ = sel => document.querySelector(sel);
+const RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function loadSettings(){
+  try{
+    const raw=localStorage.getItem(LS_KEY);
+    if(!raw) return structuredClone(DEFAULT_SETTINGS);
+    const o=JSON.parse(raw);
+    const base=settingsFromLevel(levelById(o.levelId||1));
+    const merged=Object.assign(base, o);
+    if(!DENOMINATIONS.some(d=>merged.denoms[d.v])) return structuredClone(DEFAULT_SETTINGS);
+    return merged;
+  }catch(e){ return structuredClone(DEFAULT_SETTINGS); }
+}
+function saveSettings(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
+
+let S = loadSettings();
+let draft = null;
+let game = null;
+let coinSeq = 0;
+const holds = new Map();
+
+function showScreen(name){
+  for(const n of ['levels','game','settings']) $('#screen-'+n).classList.toggle('hidden', n!==name);
+}
+
+/* ===== SVG generátory (mince, bankovky) ===== */
+function coinSVG(v){
+  const cents = v<100;
+  const big = cents ? String(v) : String(v/100);
+  const unit = cents ? 'c' : '€';
+  let outer, inner, stroke, txt;
+  if(v<=5){ outer=inner='url(#g-copper)'; stroke='#8a4a1c'; txt='#5a2d0c'; }
+  else if(v<=50){ outer=inner='url(#g-gold)'; stroke='#a67c0a'; txt='#5c4306'; }
+  else if(v===100){ outer='url(#g-silver)'; inner='url(#g-gold)'; stroke='#7d8894'; txt='#5c4306'; }
+  else { outer='url(#g-gold)'; inner='url(#g-silver)'; stroke='#a67c0a'; txt='#4a545e'; }
+  return '<svg viewBox="0 0 100 100" role="img" aria-label="'+denomLabel(v)+'">'
+    +'<circle cx="50" cy="50" r="47" fill="'+outer+'" stroke="'+stroke+'" stroke-width="3"/>'
+    +'<circle cx="50" cy="50" r="40" fill="none" stroke="rgba(0,0,0,.18)" stroke-width="2" stroke-dasharray="3 4"/>'
+    +'<circle cx="50" cy="50" r="32" fill="'+inner+'" stroke="rgba(0,0,0,.15)" stroke-width="2"/>'
+    +'<text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="'+(cents?38:40)+'" font-weight="800" fill="'+txt+'">'+big+'</text>'
+    +'<text x="50" y="76" text-anchor="middle" font-size="20" font-weight="700" fill="'+txt+'">'+unit+'</text>'
+    +'</svg>';
+}
+function noteSVG(v){
+  const val=v/100, g=NOTE_G[v];
+  return '<svg viewBox="0 0 160 90" role="img" aria-label="'+val+' €">'
+    +'<rect x="2" y="2" width="156" height="86" rx="12" fill="url(#'+g+')" stroke="rgba(0,0,0,.25)" stroke-width="2"/>'
+    +'<rect x="12" y="12" width="136" height="66" rx="8" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2"/>'
+    +'<circle cx="120" cy="45" r="20" fill="rgba(255,255,255,.3)"/>'
+    +'<text x="120" y="46" text-anchor="middle" dominant-baseline="central" font-size="24" font-weight="800" fill="#fff">€</text>'
+    +'<text x="24" y="54" font-size="40" font-weight="800" fill="#fff">'+val+'</text>'
+    +'<text x="24" y="26" font-size="12" font-weight="700" fill="rgba(255,255,255,.85)">EURO</text>'
+    +'<text x="132" y="76" font-size="14" font-weight="700" fill="rgba(255,255,255,.85)">'+val+'</text>'
+    +'</svg>';
+}
+function moneySVG(v){ return DENOM[v].type==='coin' ? coinSVG(v) : noteSVG(v); }
+
+/* ===== Úvodná obrazovka ===== */
+function renderLevels(){
+  const wrap=$('#levels-wrap'); wrap.innerHTML='';
+  if(S.custom){
+    const card=document.createElement('div'); card.className='level-card custom';
+    const f=parsePrice(S.from)||0, t=parsePrice(S.to)||0;
+    const desc = S.priceMode==='list' ? 'vlastný zoznam cien' : 'ceny '+plain(f)+'–'+plain(t)+' €';
+    card.innerHTML='<span class="badge-custom">Vlastné</span><h3>Vlastné nastavenie</h3><p>'+desc+' • '+S.products+' tovarov v kole</p>';
+    card.addEventListener('click', ()=>startGame());
+    wrap.appendChild(card);
+  }
+  for(const g of [1,2,3]){
+    const h=document.createElement('div'); h.className='grade-h'; h.textContent=g+'. ročník'; wrap.appendChild(h);
+    const grid=document.createElement('div'); grid.className='levels-grid';
+    for(const lv of LEVELS.filter(l=>l.grade===g)){
+      const card=document.createElement('div'); card.className='level-card';
+      card.innerHTML='<button class="card-gear" title="Upraviť túto úroveň">⚙️</button><h3>'+lv.name+'</h3><p>'+lv.desc+'</p>';
+      card.querySelector('.card-gear').addEventListener('click', e=>{ e.stopPropagation(); openSettings(lv); });
+      card.addEventListener('click', ()=>{ S=settingsFromLevel(lv); saveSettings(); startGame(); });
+      grid.appendChild(card);
+    }
+    wrap.appendChild(grid);
+  }
+}
+
+/* ===== Hra ===== */
+function startGame(){
+  const v = validateDraft(S);
+  if(!v.ok){ openSettings(null); $('#set-error').textContent=v.errs.join(' '); return; }
+  saveSettings();
+  const st = structuredClone(S);
+  const n = Math.round(Number(st.products));
+  const pool = shuffle([...PRODUCTS]);
+  const prods = [];
+  for(let i=0;i<n;i++) prods.push(pool[i%pool.length]);
+  const prices=[];
+  if(st.priceMode==='list'){
+    const list=shuffle([...v.prices]);
+    for(let i=0;i<n;i++) prices.push(list[i%list.length]);
+  }else{
+    const dp=payableDP(st, v.to);
+    const cand=[];
+    for(let c=Math.ceil(v.from/v.step)*v.step; c<=v.to; c+=v.step) if(dp[c]) cand.push(c);
+    for(let i=0;i<n;i++){
+      let p=cand[(Math.random()*cand.length)|0], guard=0;
+      while(prices.includes(p) && guard++<20) p=cand[(Math.random()*cand.length)|0];
+      prices.push(p);
+    }
+  }
+  game = { st, idx:0, stars:0, attempts:0, pult:[], wallet:{}, busy:false, products:prods, prices };
+  if(!st.unlimited) for(const d of DENOMINATIONS) if(st.denoms[d.v]) game.wallet[d.v]=st.limitedCount;
+  coinSeq=0;
+  holds.clear();
+  $('#pult').innerHTML='';
+  renderWallet(); renderProduct(); renderHeader(); updatePultMeta(); setFeedback('','');
+  showScreen('game');
+}
+
+function renderHeader(){
+  $('#progress').textContent = 'Tovar '+(game.idx+1)+' / '+game.products.length;
+  const box=$('#stars'); box.innerHTML='';
+  for(let i=0;i<game.products.length;i++){
+    const sp=document.createElement('span');
+    sp.className = i<game.stars ? 'on' : 'off';
+    sp.textContent='★';
+    box.appendChild(sp);
+  }
+}
+function renderProduct(){
+  const p=game.products[game.idx];
+  const svgBox=$('#product-svg');
+  svgBox.innerHTML=p.svg;
+  svgBox.classList.remove('swap'); void svgBox.offsetWidth; svgBox.classList.add('swap');
+  $('#product-name').textContent=p.name;
+  $('#price-tag').textContent=fmt(game.prices[game.idx]);
+  game.attempts=0;
+  setFeedback('','');
+}
+function renderWallet(){
+  const st = game ? game.st : S;
+  for(const g of GROUPS){
+    const box=$('#wg-'+g.id); box.innerHTML='';
+    for(const d of DENOMINATIONS.filter(x=>g.test(x.v) && st.denoms[x.v])){
+      const b=document.createElement('button');
+      b.className='witem'; b.dataset.v=d.v;
+      b.setAttribute('aria-label', denomLabel(d.v));
+      const span=document.createElement('span');
+      span.className = d.type==='coin' ? 'coin-mini' : 'note-mini';
+      if(d.type==='coin') span.style.setProperty('--cf', COIN_F[d.v]||1);
+      span.innerHTML=moneySVG(d.v);
+      b.appendChild(span);
+      if(!st.unlimited && game){
+        const left=game.wallet[d.v]||0;
+        if(left<=0) b.classList.add('empty');
+        const badge=document.createElement('span'); badge.className='cnt'; badge.textContent=left;
+        b.appendChild(badge);
+      }
+      b.addEventListener('click', ()=>addCoin(d.v, b));
+      box.appendChild(b);
+    }
+  }
+}
+function updatePultMeta(){
+  const n = game ? game.pult.length : 0;
+  const sum = game ? game.pult.reduce((a,c)=>a+c.v,0) : 0;
+  const st = game ? game.st : S;
+  $('#pult-sum').textContent = st.showSum ? 'Na pulte: '+fmt(sum) : '';
+  const f = n<=6?1 : n<=12?0.85 : n<=20?0.72 : n<=30?0.6 : 0.5;
+  $('#pult').style.setProperty('--f', f);
+}
+function setFeedback(text, cls){
+  const fb=$('#feedback');
+  fb.textContent=text;
+  fb.className = text ? 'show '+cls : '';
+}
+
+function makeCoinEl(id, v){
+  const el=document.createElement('div');
+  el.className='pitem '+(DENOM[v].type==='coin'?'pcoin':'pnote');
+  el.dataset.id=id;
+  if(DENOM[v].type==='coin') el.style.setProperty('--cf', COIN_F[v]||1);
+  el.innerHTML=moneySVG(v);
+  return el;
+}
+function addCoin(v, srcEl){
+  if(!game || game.busy) return;
+  const st=game.st;
+  if(!st.unlimited){
+    if((game.wallet[v]||0)<=0) return;
+    game.wallet[v]--;
+  }
+  const id=++coinSeq;
+  game.pult.push({id, v});
+  const el=makeCoinEl(id, v);
+  $('#pult').appendChild(el);
+  if(!RM && srcEl) flyFrom(srcEl, el); else el.classList.add('pop');
+  if(!st.unlimited) renderWallet();
+  updatePultMeta();
+}
+function flyFrom(src, dst){
+  const r1=src.getBoundingClientRect(), r2=dst.getBoundingClientRect();
+  const c=dst.cloneNode(true);
+  c.classList.add('fly'); c.classList.remove('pop');
+  Object.assign(c.style,{left:r1.left+'px', top:r1.top+'px', width:r1.width+'px', height:r1.height+'px'});
+  document.body.appendChild(c);
+  const dx=(r2.left+r2.width/2)-(r1.left+r1.width/2);
+  const dy=(r2.top+r2.height/2)-(r1.top+r1.height/2);
+  dst.style.visibility='hidden';
+  const anim=c.animate(
+    [{transform:'translate(0,0) scale(1)'},{transform:'translate('+dx+'px,'+dy+'px) scale('+Math.max(.4, r2.width/r1.width)+')'}],
+    {duration:260, easing:'cubic-bezier(.3,.7,.4,1)'}
+  );
+  anim.onfinish=()=>{ c.remove(); dst.style.visibility=''; dst.classList.add('pop'); };
+}
+function removeCoin(id){
+  if(!game) return;
+  const i=game.pult.findIndex(c=>c.id===id);
+  if(i<0) return;
+  const v=game.pult[i].v;
+  game.pult.splice(i,1);
+  const el=$('#pult').querySelector('[data-id="'+id+'"]');
+  if(el){ el.classList.add('out'); setTimeout(()=>el.remove(), RM?0:240); }
+  if(!game.st.unlimited){ game.wallet[v]=(game.wallet[v]||0)+1; renderWallet(); }
+  updatePultMeta();
+}
+function clearAll(){
+  if(!game || game.busy || !game.pult.length) return;
+  const items=[...$('#pult').querySelectorAll('.pitem')];
+  items.forEach((el,i)=>{ el.style.transitionDelay=(RM?0:i*15)+'ms'; el.classList.add('out'); });
+  if(!game.st.unlimited) for(const c of game.pult) game.wallet[c.v]=(game.wallet[c.v]||0)+1;
+  game.pult=[];
+  setTimeout(()=>items.forEach(el=>el.remove()), RM?0:items.length*15+260);
+  renderWallet(); updatePultMeta();
+}
+
+/* Podržanie mince na pulte (alebo ťuknutie) – odobratie mince */
+const pult=$('#pult');
+pult.addEventListener('pointerdown', e=>{
+  if(!game || game.busy) return;
+  const el=e.target.closest('.pitem');
+  if(!el) return;
+  e.preventDefault();
+  const h={el, id:+el.dataset.id, pointerId:e.pointerId, start:performance.now(), done:false, raf:0, ring:null};
+  holds.set(h.id, h);
+  if(game.st.removeMode==='hold'){
+    const ring=document.createElement('div');
+    ring.className='hold-ring';
+    ring.innerHTML='<svg viewBox="0 0 40 40"><circle class="hr-bg" cx="20" cy="20" r="16"></circle><circle class="hr-fg" cx="20" cy="20" r="16"></circle></svg>';
+    el.appendChild(ring); h.ring=ring;
+    const C=2*Math.PI*16, fg=ring.querySelector('.hr-fg');
+    fg.style.strokeDasharray=C; fg.style.strokeDashoffset=C;
+    const tick=t=>{
+      if(h.done) return;
+      const p=Math.min(1,(t-h.start)/1000);
+      fg.style.strokeDashoffset=C*(1-p);
+      if(p>=1){ finishHold(h); return; }
+      h.raf=requestAnimationFrame(tick);
+    };
+    h.raf=requestAnimationFrame(tick);
+  }
+});
+window.addEventListener('pointermove', e=>{
+  for(const h of [...holds.values()]){
+    if(h.pointerId!==e.pointerId || h.done) continue;
+    const r=h.el.getBoundingClientRect();
+    if(e.clientX<r.left-12 || e.clientX>r.right+12 || e.clientY<r.top-12 || e.clientY>r.bottom+12) cancelHold(h);
+  }
+}, {passive:true});
+window.addEventListener('pointerup', e=>{
+  for(const h of [...holds.values()]){
+    if(h.pointerId!==e.pointerId) continue;
+    const onCoin = h.el===e.target || h.el.contains(e.target);
+    if(game && game.st.removeMode==='tap' && onCoin && !h.done && performance.now()-h.start<800) finishHold(h);
+    else cancelHold(h);
+  }
+});
+window.addEventListener('pointercancel', e=>{
+  for(const h of [...holds.values()]) if(h.pointerId===e.pointerId) cancelHold(h);
+});
+function finishHold(h){
+  if(h.done) return; h.done=true;
+  if(h.raf) cancelAnimationFrame(h.raf);
+  if(h.ring) h.ring.remove();
+  holds.delete(h.id);
+  if(game) removeCoin(h.id);
+}
+function cancelHold(h){
+  if(h.done) return; h.done=true;
+  if(h.raf) cancelAnimationFrame(h.raf);
+  if(h.ring) h.ring.remove();
+  holds.delete(h.id);
+}
+
+/* Tlačidlá hry */
+$('#btn-clear').addEventListener('click', clearAll);
+$('#btn-pay').addEventListener('click', ()=>{
+  if(!game || game.busy) return;
+  const price=game.prices[game.idx];
+  const sum=game.pult.reduce((a,c)=>a+c.v,0);
+  game.attempts++;
+  if(sum===price){
+    if(game.attempts===1) game.stars++;
+    renderHeader();
+    setFeedback('Správne! 🎉','ok');
+    game.busy=true;
+    $('#btn-pay').disabled=true;
+    confetti();
+    setTimeout(()=>{
+      // zaplatené mince odchádzajú, začína ďalší tovar
+      game.pult=[];
+      $('#pult').innerHTML='';
+      updatePultMeta();
+      $('#btn-pay').disabled=false;
+      nextProduct();
+    }, RM?400:1400);
+  }else if(sum<price){
+    setFeedback(game.st.showMissing ? 'Ešte chýba '+fmt(price-sum) : 'Nestačí', 'bad');
+    shakePult();
+  }else{
+    setFeedback('Je to viac, ako treba', 'bad');
+    shakePult();
+  }
+});
+function shakePult(){
+  if(RM) return;
+  pult.classList.remove('shake'); void pult.offsetWidth; pult.classList.add('shake');
+}
+function nextProduct(){
+  game.idx++;
+  game.busy=false;
+  if(game.idx>=game.products.length){ endRound(); return; }
+  renderProduct(); renderHeader(); updatePultMeta();
+}
+function endRound(){
+  $('#end-text').textContent='Hotovo! ⭐ '+game.stars+' / '+game.products.length;
+  $('#modal-end').classList.remove('hidden');
+}
+$('#btn-again').addEventListener('click', ()=>{ $('#modal-end').classList.add('hidden'); startGame(); });
+$('#btn-levels').addEventListener('click', ()=>{ $('#modal-end').classList.add('hidden'); renderLevels(); showScreen('levels'); });
+
+function confetti(){
+  if(RM) return;
+  const layer=$('#confetti-layer');
+  const colors=['#ff5252','#ffb020','#2fbf5f','#2f6fd1','#b06fd1','#ff8c42'];
+  for(let i=0;i<60;i++){
+    const p=document.createElement('div');
+    p.className='confetti';
+    p.style.left=(Math.random()*100)+'vw';
+    p.style.background=colors[i%colors.length];
+    layer.appendChild(p);
+    const anim=p.animate(
+      [{transform:'translateY(-6vh) rotate(0deg)', opacity:1},
+       {transform:'translateY(112vh) rotate('+(360+Math.random()*720)+'deg)', opacity:.9}],
+      {duration:1600+Math.random()*1600, easing:'cubic-bezier(.2,.6,.6,1)', delay:Math.random()*300}
+    );
+    anim.onfinish=()=>p.remove();
+  }
+}
+
+/* ===== Nastavenia (učiteľ) ===== */
+function openSettings(baseLevel){
+  draft = baseLevel ? settingsFromLevel(baseLevel) : structuredClone(S);
+  fillSettingsForm();
+  showScreen('settings');
+}
+function buildDenomGrid(){
+  const grid=$('#denom-grid'); grid.innerHTML='';
+  for(const d of DENOMINATIONS){
+    const lab=document.createElement('label'); lab.className='denom-chip';
+    const cb=document.createElement('input'); cb.type='checkbox'; cb.dataset.v=d.v; cb.checked=!!draft.denoms[d.v];
+    const mini=document.createElement('span');
+    mini.className = d.type==='coin' ? 'd-coin' : 'd-note';
+    if(d.type==='coin') mini.style.setProperty('--cf', COIN_F[d.v]||1);
+    mini.innerHTML=moneySVG(d.v);
+    const t=document.createElement('span'); t.textContent=denomLabel(d.v);
+    lab.append(cb, mini, t);
+    grid.appendChild(lab);
+  }
+}
+function fillSettingsForm(){
+  document.querySelector('input[name="priceMode"][value="'+draft.priceMode+'"]').checked=true;
+  $('#in-from').value=draft.from; $('#in-to').value=draft.to; $('#in-step').value=draft.step;
+  $('#in-pricelist').value=draft.priceList;
+  buildDenomGrid();
+  $('#in-showsum').checked=draft.showSum;
+  $('#in-showmissing').checked=draft.showMissing;
+  document.querySelector('input[name="unlimited"][value="'+(draft.unlimited?1:0)+'"]').checked=true;
+  $('#in-limcount').value=String(draft.limitedCount);
+  document.querySelector('input[name="removeMode"][value="'+draft.removeMode+'"]').checked=true;
+  $('#in-products').value=draft.products;
+  $('#set-base').textContent='Základ: '+levelById(draft.levelId).name;
+  $('#set-error').textContent='';
+  updateCustomBadge();
+}
+function updateCustomBadge(){ $('#custom-badge').classList.toggle('hidden', !isCustom(draft)); }
+function readForm(){
+  draft.priceMode=document.querySelector('input[name="priceMode"]:checked').value;
+  draft.from=$('#in-from').value; draft.to=$('#in-to').value; draft.step=$('#in-step').value;
+  draft.priceList=$('#in-pricelist').value;
+  draft.denoms={};
+  document.querySelectorAll('#denom-grid input').forEach(cb=>{ draft.denoms[cb.dataset.v]=cb.checked; });
+  draft.showSum=$('#in-showsum').checked;
+  draft.showMissing=$('#in-showmissing').checked;
+  draft.unlimited=document.querySelector('input[name="unlimited"]:checked').value==='1';
+  draft.limitedCount=+$('#in-limcount').value;
+  draft.removeMode=document.querySelector('input[name="removeMode"]:checked').value;
+  draft.products=$('#in-products').value;
+  draft.custom=isCustom(draft);
+}
+function onSettingsInput(){
+  readForm();
+  // uloženie povolené len ak je vybraný aspoň jeden nominál
+  if(DENOMINATIONS.some(d=>draft.denoms[d.v])){ S=structuredClone(draft); saveSettings(); }
+  updateCustomBadge();
+}
+$('#screen-settings').addEventListener('input', onSettingsInput);
+$('#screen-settings').addEventListener('change', onSettingsInput);
+$('#btn-set-start').addEventListener('click', ()=>{
+  readForm();
+  const v=validateDraft(draft);
+  if(!v.ok){ $('#set-error').textContent=v.errs.join(' '); return; }
+  S=structuredClone(draft);
+  S.custom=isCustom(S);
+  saveSettings();
+  startGame();
+});
+$('#btn-set-back').addEventListener('click', ()=>{ renderLevels(); showScreen('levels'); });
+$('#btn-set-reset').addEventListener('click', ()=>{
+  draft=structuredClone(DEFAULT_SETTINGS);
+  S=structuredClone(draft); saveSettings();
+  fillSettingsForm();
+  $('#set-error').textContent='Nastavenia boli obnovené na predvolené.';
+});
+
+/* ===== Horné tlačidlá ===== */
+$('#btn-gear').addEventListener('click', ()=>openSettings(null));
+$('#btn-gear2').addEventListener('click', ()=>openSettings(null));
+$('#btn-home').addEventListener('click', ()=>{ renderLevels(); showScreen('levels'); });
+$('#btn-fs').addEventListener('click', ()=>{
+  if(document.fullscreenElement){ if(document.exitFullscreen) document.exitFullscreen(); }
+  else if(document.documentElement.requestFullscreen){ document.documentElement.requestFullscreen().catch(()=>{}); }
+});
+document.addEventListener('fullscreenchange', ()=>{
+  $('#btn-fs').textContent = document.fullscreenElement ? '🗗' : '⛶';
+});
+// na hernom poli zakáž kontextové menu (dlhé podržanie)
+$('#screen-game').addEventListener('contextmenu', e=>e.preventDefault());
+
+/* ===== Init ===== */
+renderLevels();
+showScreen('levels');
+</script>
+</body>
+</html>
