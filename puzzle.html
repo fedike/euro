@@ -194,7 +194,7 @@
     <h2>Návod</h2>
     <p><b>Cieľ:</b> poskladaj sivú siluetu zo všetkých <b>7 farebných dielikov</b> – bez medzier a prekrytí.</p>
     <ul>
-      <li>Potiahni dielik myšou alebo prstom. Klikni na dielik, aby sa vybral (zvýrazní sa obrys).</li>
+      <li>Potiahni dielik myšou alebo prstom. <b>Klepni na dielik</b> (krátko, bez ťahania) – otočí sa o 90° doprava; klik tiež dielik vyberie (zvýrazní sa obrys).</li>
       <li>Tlačidlami <b>Otočiť doľava / doprava</b> otáčaš vybraný dielik po 45°, tlačidlom <b>Preklopiť</b> ho zrkadlíš.</li>
       <li>Keď pustíš dielik blízko správneho miesta, sám sa tam jemne prichytí.</li>
       <li><b>Nápoveda</b> na chvíľu ukáže obrys jedného chýbajúceho dielika.</li>
@@ -419,7 +419,7 @@ let cur = clamp(store.current|0, 0, PUZZLES.length-1);
 let level = clamp(store.level|0, 0, LEVELS.length-1);
 let pieces = [];          // {p, cx, cy, r, f, el}
 let selected = -1, dragging = -1, won = false;
-let dragOff = [0,0];
+let dragOff = [0,0], downXY = null;
 const view = {vw:1000, vh:700, s:60, ox:0, oy:0, land:true, tray:{x:0,y:0,w:0,h:0}, trayCells:[]};
 const board = $('board');
 let gTarget=null, gPieces=null, gHint=null;
@@ -569,11 +569,13 @@ board.addEventListener('pointerdown', e=>{
     dragging = i;
     const pt = toGame(e);
     dragOff = [pieces[i].cx - pt[0], pieces[i].cy - pt[1]];
+    downXY = {x: e.clientX, y: e.clientY};
     try{ board.setPointerCapture(e.pointerId); }catch(_){}
     e.preventDefault();
     sfx('pick');
   } else {
     setSelected(-1);
+    downXY = {x: e.clientX, y: e.clientY};
   }
 });
 board.addEventListener('pointermove', e=>{
@@ -588,6 +590,13 @@ function endDrag(e){
   if(dragging<0) return;
   const i = dragging;
   dragging = -1;
+  const pc = pieces[i];
+  const wasTap = !!(downXY && e && typeof e.clientX==='number' && Math.hypot(e.clientX-downXY.x, e.clientY-downXY.y) < 8);
+  if(wasTap && !won){
+    pc.r = (pc.r+2)%8; // klepnutie na dielik = otočiť o 90° doprava
+    sfx('rot');
+    renderPiece(i);
+  }
   settle(i);
   if(e && e.cancelable) e.preventDefault();
 }
