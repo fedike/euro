@@ -85,10 +85,10 @@
   .help-card h3{color:#192751;margin:10px 0 4px;font-size:clamp(1rem,3vmin,1.25rem)}
   .help-card p,.help-card li{font-size:clamp(.92rem,2.6vmin,1.12rem);line-height:1.45;text-align:left}
   .help-card ul{padding-left:20px;display:flex;flex-direction:column;gap:4px}
-  #gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:12px}
+  #gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:12px}
   .gal-item{position:relative;border:2px solid #e3e9f0;border-radius:14px;background:#f7fafd;padding:8px 6px 6px;display:flex;flex-direction:column;align-items:center;gap:4px}
   .gal-item:hover{background:var(--hh-button-hover)}
-  .gal-item svg{width:100%;height:auto;max-height:110px}
+  .gal-item svg{width:100%;height:auto;max-height:176px}
   .gal-name{font-weight:800;color:#192751;font-size:clamp(.85rem,2.4vmin,1.05rem)}
   .gal-item.done{border-color:#7ed6a2;background:#eefaf2}
   .gal-badge{position:absolute;top:-8px;right:-8px;width:28px;height:28px;border-radius:50%;background:var(--ok);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.25)}
@@ -100,12 +100,19 @@
   .btn-primary:active{transform:translateY(3px);box-shadow:0 2px 0 #1f4f9e}
 
   @media (max-width:900px){.game-sub{display:none}.btn-navod{padding:8px 12px}}
-  @media (max-height:700px){
-    .screen{gap:5px;padding:7px}
-    .btn-ghost{min-height:44px;padding:6px 12px}
-    .btn-newgame{padding:7px 18px}
-    .capsule{padding:6px 12px}
-    .logo{height:45px;width:45px}
+  @media (max-height:840px){
+    .screen{gap:4px;padding:6px}
+    .topbar{padding:4px 10px;border-radius:14px;gap:6px}
+    .brand{gap:8px}
+    .logo{height:40px;width:40px}
+    .game-name{font-size:clamp(20px,3vmin,26px)}
+    .capsule{padding:5px 10px;font-size:clamp(.8rem,2.4vmin,1.05rem)}
+    .btn-navod{padding:7px 12px;font-size:clamp(.85rem,2.4vmin,1.05rem)}
+    .btn-ghost{min-height:46px;padding:5px 12px;font-size:clamp(.85rem,2.4vmin,1.05rem)}
+    .btn-ghost .ric{width:18px;height:18px}
+    .btn-newgame{padding:6px 16px;font-size:clamp(.9rem,2.6vmin,1.1rem)}
+    .btn-newgame .ric{width:20px;height:20px}
+    .levels-menu{max-height:60vh}
   }
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
@@ -420,7 +427,8 @@ let level = clamp(store.level|0, 0, LEVELS.length-1);
 let pieces = [];          // {p, cx, cy, r, f, el}
 let selected = -1, dragging = -1, won = false;
 let dragOff = [0,0], downXY = null;
-const view = {vw:1000, vh:700, s:60, ox:0, oy:0, land:true, tray:{x:0,y:0,w:0,h:0}, trayCells:[]};
+const view = {vw:1000, vh:700, s:60, ox:0, oy:0, side:'bottom', tray:{x:0,y:0,w:0,h:0}, target:{x:8,y:8,w:100,h:100}, trayCells:[]};
+const CELL = 4.6; // bunka zásobníka: max. obrys dielika aj otočeného o 45°
 const board = $('board');
 let gTarget=null, gPieces=null, gHint=null;
 let hintTimer=0, winTimer=0, rszTimer=0;
@@ -443,34 +451,68 @@ function el(name, attrs, parent){
   return e;
 }
 
-/* --- rozloženie: silueta hore, zásobník dole; mierka pre oba rovnaká --- */
+/* --- rozloženie: vyberie sa konfigurácia zásobníka s NAJväčšou mierkou dielikov;
+       zásobník sa zväčší o voľné miesto až +60 %; silueta aj dieliky v rovnakej mierke --- */
+function solveCfg(vw, vh, bw, bh, cols, rows, side){
+  // analytické riešenie: s = min(šírka siluety, šírka bunky, výška celej zostavy)
+  if(side==='bottom'){
+    const sW = 0.98*(vw-24)/bw;
+    const sC = 0.98*((vw-16)/cols - 8)/CELL;
+    const sH = 0.98*(vh-42)/(bh + 0.98*rows*CELL);
+    return Math.min(sW, sC, sH);
+  } else {
+    const sW = 0.98*(vw-42)/(bw + 0.98*cols*CELL);
+    const sH = 0.98*(vh-24)/bh;
+    const sC = 0.98*((vh-16)/rows - 8)/CELL;
+    return Math.min(sW, sH, sC);
+  }
+}
 function computeLayout(){
   const r = board.getBoundingClientRect();
   const w = Math.max(320, r.width), h = Math.max(240, r.height);
   const a = w/h;
   view.vw = clamp(Math.round(700*a), 560, 2200);
   view.vh = 700;
-  view.land = view.vw >= 880;
-  const cols = view.land ? 7 : 4, rows = view.land ? 1 : 2;
   const sol = solPolys(PUZZLES[cur]);
   const bb = bbox(sol);
   const bw = Math.max(0.001, bb[2]-bb[0]), bh = Math.max(0.001, bb[3]-bb[1]);
-  let s = 60, trayH = view.land ? 200 : 300;
-  for(let i=0;i<8;i++){
-    const trayW = view.vw-16;
-    const targetH = view.vh - trayH - 16;
-    s = Math.min((view.vw-16)/bw, (targetH-8)/bh, (trayW/cols-10)/4.2, (trayH-14)/(4.2*rows)) * 0.96;
-    trayH = view.land ? clamp(4.2*s+16, 84, 330) : clamp(2*4.2*s+22, 120, 400);
+  const land = view.vw >= 880;
+  const configs = [
+    {cols:7, rows:1, side:'bottom'},
+    {cols:4, rows:2, side:'bottom'},
+    {cols:3, rows:3, side:'bottom'},
+    {cols:2, rows:4, side:'right'}
+  ];
+  let best = null;
+  for(const c of configs){
+    const cand = Object.assign({s: solveCfg(view.vw, view.vh, bw, bh, c.cols, c.rows, c.side)}, c);
+    if(!best || cand.s > best.s) best = cand;
   }
-  view.s = s;
-  view.tray = {x:8, y:view.vh-trayH, w:view.vw-16, h:trayH};
-  const tx=8, ty=8, tw=view.vw-16, th=view.vh-trayH-16;
-  view.ox = tx + tw/2 - s*(bb[0]+bb[2])/2;
-  view.oy = ty + th/2 - s*(bb[1]+bb[3])/2;
+  view.s = best.s;
+  view.side = best.side;
+  if(best.side==='bottom'){
+    const trayHmin = best.rows*CELL*best.s + 18;
+    const needH = bh*best.s + 24;
+    const leftover = view.vh - 16 - trayHmin - needH;
+    const extra = clamp(leftover, 0, trayHmin*0.6); // zásobník až +60 % výšky
+    const trayH = trayHmin + extra;
+    view.tray = {x:8, y:view.vh-trayH, w:view.vw-16, h:trayH};
+    view.target = {x:8, y:8, w:view.vw-16, h:view.vh-trayH-16};
+  } else {
+    const trayWmin = best.cols*CELL*best.s + 18;
+    const needW = bw*best.s + 24;
+    const leftover = view.vw - 16 - trayWmin - needW;
+    const extra = clamp(leftover, 0, trayWmin*0.6); // zásobník až +60 % šírky
+    const trayW = trayWmin + extra;
+    view.tray = {x:view.vw-trayW, y:8, w:trayW, h:view.vh-16};
+    view.target = {x:8, y:8, w:view.vw-trayW-16, h:view.vh-16};
+  }
+  view.ox = view.target.x + view.target.w/2 - best.s*(bb[0]+bb[2])/2;
+  view.oy = view.target.y + view.target.h/2 - best.s*(bb[1]+bb[3])/2;
   view.trayCells = [];
   for(let i=0;i<7;i++){
-    const c=i%cols, rr=(i/cols)|0;
-    view.trayCells.push([view.tray.x + view.tray.w/cols*(c+0.5), view.tray.y + view.tray.h/rows*(rr+0.5)]);
+    const c=i%best.cols, rr=(i/best.cols)|0;
+    view.trayCells.push([view.tray.x + view.tray.w/best.cols*(c+0.5), view.tray.y + view.tray.h/best.rows*(rr+0.5)]);
   }
 }
 
