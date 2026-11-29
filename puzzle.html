@@ -312,10 +312,16 @@ function snapMatch(pc, sol){
   sol.forEach((s, si)=>{
     if(PIECES[s.p].type !== PIECES[pc.p].type) return;
     const S = place(PIECES[s.p], s.cx, s.cy, s.r, s.f);
-    if(samePlace(S, P, SNAP_EPS)){
-      const cs = centroid(S);
-      const d = Math.hypot(cs[0]-cP[0], cs[1]-cP[1]);
-      if(!best || d<best.d) best = {si, cx:s.cx, cy:s.cy, r:s.r, f:s.f, d};
+    if(!samePlace(S, P, SNAP_EPS)) return;
+    // presné (r,f) TOHTO dielika, ktoré reprodukuje slot – slotové (s.r,s.f) by zameniteľný dielik (L1/L2, S1/S2) otočilo
+    const target = place(PIECES[s.p], 0, 0, s.r, s.f);
+    for(let r=0;r<8;r++) for(let f=0;f<2;f++){
+      if(shapeEq(place(PIECES[pc.p],0,0,r,f), target, 1e-6)){
+        const cs = centroid(S);
+        const d = Math.hypot(cs[0]-cP[0], cs[1]-cP[1]);
+        if(!best || d<best.d) best = {si, cx:s.cx, cy:s.cy, r, f, d};
+        return;
+      }
     }
   });
   return best;
