@@ -423,7 +423,9 @@ let hintTimer=0, winTimer=0, rszTimer=0;
 function toViewPt(q){ return [view.ox + q[0]*view.s, view.oy + q[1]*view.s]; }
 function toGame(e){
   const r = board.getBoundingClientRect();
-  return [(e.clientX-r.left)/r.width*view.vw, (e.clientY-r.top)/r.height*view.vh];
+  const vx = (e.clientX-r.left)/r.width*view.vw;
+  const vy = (e.clientY-r.top)/r.height*view.vh;
+  return [(vx-view.ox)/view.s, (vy-view.oy)/view.s];
 }
 function toGamePt(vx,vy){ return [(vx-view.ox)/view.s, (vy-view.oy)/view.s]; }
 function ptsAttr(poly){ return poly.map(q=>{ const v=toViewPt(q); return v[0].toFixed(1)+','+v[1].toFixed(1); }).join(' '); }
@@ -514,9 +516,15 @@ function resetPieces(){
     const cell = view.trayCells[k];
     const g = toGamePt(cell[0], cell[1]);
     let r=(Math.random()*8)|0, f=(Math.random()*2)|0;
-    if(level===0){ // ľahká: správne otočenie podľa prvého voľného slotu toho typu
+    if(level===0){ // ľahká: správne otočenie podľa prvého voľného slotu toho typu (per-dielik, lebo L1/L2 a S1/S2 majú iné domovské súradnice)
       const si = PUZZLES[cur].sol.findIndex((s,idx)=>PIECES[s.p].type===PIECES[pi].type && !usedSlot[idx]);
-      if(si>=0){ const s=PUZZLES[cur].sol[si]; usedSlot[si]=1; r=s.r; f=s.f; }
+      if(si>=0){
+        const s=PUZZLES[cur].sol[si]; usedSlot[si]=1;
+        const target = place(PIECES[s.p], 0, 0, s.r, s.f);
+        outer: for(let r2=0;r2<8;r2++) for(let f2=0;f2<2;f2++){
+          if(shapeEq(place(PIECES[pi],0,0,r2,f2), target, 1e-6)){ r=r2; f=f2; break outer; }
+        }
+      }
     }
     return {p:pi, cx:g[0], cy:g[1], r, f, el:null};
   });
@@ -745,7 +753,7 @@ resetPieces();
 window.__tangram = {
   PUZZLES, PIECES, LEVELS, store,
   startPuzzle, resetPieces, settle,
-  get cur(){ return cur; }, get level(){ return level; }, get won(){ return won; },
+  get cur(){ return cur; }, get level(){ return level; }, get won(){ return won; }, get view(){ return view; },
   get pieces(){ return pieces; }, get selected(){ return selected; },
   setSelected,
   snapMatch: i=>snapMatch(pieces[i], PUZZLES[cur].sol),
